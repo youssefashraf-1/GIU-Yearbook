@@ -4,7 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
-use Symfony\Component\HttpKernel\Exception\BadGatewayHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CloudinaryService
 {
@@ -12,7 +12,7 @@ class CloudinaryService
     {
         $config = config('services.cloudinary');
         if (!$config['cloud'] || !$config['key'] || !$config['secret']) {
-            throw new BadGatewayHttpException('Image service credentials are missing.');
+            throw new HttpException(502, 'Image service credentials are missing.');
         }
         $params['timestamp'] = time();
         ksort($params);
@@ -28,10 +28,10 @@ class CloudinaryService
         try {
             $response = $http->post($url, $params);
         } catch (\Illuminate\Http\Client\ConnectionException) {
-            throw new BadGatewayHttpException('Image service unavailable.');
+            throw new HttpException(502, 'Image service unavailable.');
         }
         if (!$response->successful() || !is_array($response->json())) {
-            throw new BadGatewayHttpException('Image service request failed.');
+            throw new HttpException(502, 'Image service request failed.');
         }
         return $response->json();
     }
@@ -40,7 +40,7 @@ class CloudinaryService
     {
         $result = $this->send('upload', ['folder' => config('services.cloudinary.folder')], $file);
         if (empty($result['public_id']) || !str_starts_with($result['secure_url'] ?? '', 'https://')) {
-            throw new BadGatewayHttpException('Invalid image service response.');
+            throw new HttpException(502, 'Invalid image service response.');
         }
         return $result;
     }
@@ -49,7 +49,7 @@ class CloudinaryService
     {
         $result = $this->send('destroy', ['public_id' => $id]);
         if (!in_array($result['result'] ?? null, ['ok', 'not found'], true)) {
-            throw new BadGatewayHttpException('Image removal failed.');
+            throw new HttpException(502, 'Image removal failed.');
         }
     }
 }
