@@ -41,3 +41,7 @@ Ten automated tests cover card data, accessible labels, router navigation, image
 Manual browser checks: eight loaded portraits and four columns at 1280px; one column with no horizontal overflow at 390px; search for `maya`; faculty filtering; alphabetical sorting; keyboard focus; student story navigation; missing-image fallback with the temporary JSON change reverted.
 
 The original course project remains the source of the page layout and assets. Only the assignment component, its integration, supporting tests, build configuration fix, and documentation are changed.
+
+## Lab 9
+
+[Laravel API setup and Postman tests](backend/README.md)

@@ -1,0 +1,45 @@
+name: Yearbook API tests
+on:
+  push:
+    paths: ['backend/**', '.github/workflows/yearbook-api.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/yearbook-api.yml']
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: yearbook-local-ci
+          MYSQL_DATABASE: giu_yearbook
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, pdo_sqlite, mbstring, fileinfo
+      - run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist
+          php artisan key:generate
+          php artisan test
+      - name: Run MySQL API integration checks
+        env:
+          DB_PASSWORD: yearbook-local-ci
+        run: |
+          php artisan migrate --force
+          php artisan serve > "$RUNNER_TEMP/yearbook.log" 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8000/up && break; sleep 1; done
+          cd postman
+          # Valid uploads run against a fake provider in the PHP tests. In CI
+          # the live upload should return 502 because no secrets are installed.
+          jq '(.item[].item[] | select(.name == "Upload portrait") | .event[0].script.exec) = ["pm.test(\"No credentials gives 502\", () => pm.response.to.have.status(502));"]' giu-yearbook.postman_collection.json > ci.json
+          npx --yes newman@6 run ci.json
