@@ -55,12 +55,13 @@ export class ProfilePage implements OnInit {
       return;
     }
 
+    // LAB 9: The list is paginated now, so the signed-in student might not be
+    // on page 1. We ask Laravel for exactly ONE student: GET /api/students/{id}.
     this.students
-      .getStudents()
+      .getStudent(user.studentId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (list) => {
-          const student = list.find(({ id }) => id === user.studentId);
+        next: (student) => {
           if (!student) {
             this.loadError.set('There is no yearbook profile for this account.');
             return;

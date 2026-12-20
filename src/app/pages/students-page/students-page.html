@@ -41,18 +41,18 @@
     <input
       type="search"
       placeholder="Search students by name..."
-      [value]="searchText()"
+      [value]="searchBox()"
       (input)="onSearch($event)"
     />
   </label>
 
   <label class="field field--select">
     <span class="visually-hidden">Filter by faculty</span>
-    <select (change)="onFacultyChange($event)">
-      <option value="all" [selected]="selectedFaculty() === 'all'">All faculties</option>
-      <!-- @for builds one <option> per faculty found in the data -->
-      @for (f of faculties(); track f) {
-        <option [value]="f" [selected]="selectedFaculty() === f">{{ f }}</option>
+    <select [value]="query().faculty" (change)="onFacultyChange($event)">
+      <option value="all">All faculties</option>
+      <!-- @for builds one <option> per faculty in the fixed list -->
+      @for (f of faculties; track f) {
+        <option [value]="f">{{ f }}</option>
       }
     </select>
     <img src="icons/chevron-down.svg" alt="" aria-hidden="true" />
@@ -60,7 +60,7 @@
 
   <label class="field field--select">
     <span class="visually-hidden">Sort students</span>
-    <select [value]="sortBy()" (change)="onSortChange($event)">
+    <select [value]="query().sort" (change)="onSortChange($event)">
       <option value="featured">Featured first</option>
       <option value="name">Name A–Z</option>
     </select>
@@ -68,7 +68,7 @@
   </label>
 
   <!-- aria-live: screen readers announce the new count after each filter. -->
-  <p class="filters__count" aria-live="polite">{{ visibleStudents().length }} student stories</p>
+  <p class="filters__count" aria-live="polite">{{ result().total }} student stories</p>
 </div>
 
 <!-- STEP 4: THE THREE STATES OF DATA LOADING.
@@ -78,27 +78,32 @@
   <p class="status" role="status">Loading students…</p>
 } @else if (errorMessage()) {
   <p class="status status--error" role="alert">{{ errorMessage() }}</p>
-} @else if (visibleStudents().length === 0) {
+} @else if (result().items.length === 0) {
   <p class="status">No students match your search. Try a different name or faculty.</p>
 } @else {
   <!-- STEP 5: THE GRID. One <app-student-card> per student.
        [student]="s" passes the data into the card's input(). -->
   <div class="grid" aria-label="Student directory">
-    @for (s of visibleStudents(); track s.id) {
+    @for (s of result().items; track s.id) {
       <app-student-card [student]="s" />
     }
   </div>
 }
 
-<!-- STEP 6: DIRECTORY END (completion message + Back to top) -->
+<!-- STEP 6: PAGINATOR + DIRECTORY END.
+     [page] and [lastPage] pass data IN, (pageChange) receives the user's choice. -->
 @if (!loading() && !errorMessage()) {
+  <app-paginator
+    [page]="result().page"
+    [lastPage]="result().lastPage"
+    (pageChange)="onPageChange($event)"
+  />
+
   <div class="end">
     <p class="end__message">
       <img src="icons/check.svg" alt="" aria-hidden="true" />
-      @if (visibleStudents().length === students().length) {
-        You've met all {{ students().length }} students in this sample collection.
-      } @else {
-        Showing {{ visibleStudents().length }} of {{ students().length }} students.
+      @if (result().total > 0) {
+        Showing {{ firstShown() }}–{{ lastShown() }} of {{ result().total }} students.
       }
     </p>
     <button type="button" class="btn" (click)="scrollToTop()">

@@ -1,0 +1,35 @@
+<!-- A one-page list needs no paginator. -->
+@if (lastPage() > 1) {
+  <nav class="pager" aria-label="Pagination">
+    <button type="button" class="pager__btn" [disabled]="page() === 1" (click)="go(page() - 1)">
+      Previous
+    </button>
+
+    <!-- track $index because the "…" gaps (null) have no id to track by. -->
+    @for (p of pages(); track $index) {
+      @if (p === null) {
+        <span class="pager__gap" aria-hidden="true">…</span>
+      } @else {
+        <button
+          type="button"
+          class="pager__btn"
+          [class.pager__btn--active]="p === page()"
+          [attr.aria-current]="p === page() ? 'page' : null"
+          [attr.aria-label]="'Page ' + p"
+          (click)="go(p)"
+        >
+          {{ p }}
+        </button>
+      }
+    }
+
+    <button
+      type="button"
+      class="pager__btn"
+      [disabled]="page() === lastPage()"
+      (click)="go(page() + 1)"
+    >
+      Next
+    </button>
+  </nav>
+}

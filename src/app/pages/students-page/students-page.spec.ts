@@ -1,191 +1,173 @@
-/* FILE: pages/students-page/students-page.spec.ts
-   WHAT: Exercise the directory with representative student data.
-   WHY: The new card must preserve search, filtering, sorting and data states. */
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+/* =====================================================================
+   FILE: src/app/pages/students-page/students-page.spec.ts
+   LEVEL: UNIT test of a component with a FAKE service.
+   WHAT: The page is tested ALONE. StudentService is a fake, so there is
+         no HTTP and no Laravel. We check WHAT THE PAGE ASKS FOR.
+   ===================================================================== */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
-import { StudentsPage } from './students-page';
-import { StudentService } from '../../services/student.service';
-import { provideStore, provideState } from '@ngrx/store';
-import { provideEffects } from '@ngrx/effects';
-import { App } from '../../app';
-import { routes } from '../../app.routes';
-import { loadStudents } from '../../store/students/students.effects';
-import { studentsFeature } from '../../store/students/students.reducer';
-import { Student } from '../../models/student.model';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 
-const students: Student[] = [
-  {
-    id: 1,
-    name: 'Maya Hassan',
+import { Student } from '../../models/student.model';
+import { StudentPage } from '../../models/student-query.model';
+import { StudentService } from '../../services/student.service';
+import { StudentsPage } from './students-page';
+
+describe('StudentsPage (unit)', () => {
+  let fixture: ComponentFixture<StudentsPage>;
+  let el: HTMLElement;
+
+  const student = (id: number, name: string): Student => ({
+    id,
+    name,
     faculty: 'Engineering',
     classYear: 2028,
-    quote: 'Build things.',
-    photo: 'images/students/maya-hassan.jpg',
-    featured: true,
-  },
-  {
-    id: 2,
-    name: 'Adam Schneider',
-    faculty: 'Informatics',
-    classYear: 2028,
-    quote: 'Stay curious.',
-    photo: 'images/students/adam-schneider.jpg',
+    quote: 'A quote.',
+    photo: 'images/placeholder-portrait.svg',
     featured: false,
-  },
-];
-
-describe('StudentsPage', () => {
-  let fixture: ComponentFixture<StudentsPage>;
-  let element: HTMLElement;
-  const service = { getStudents: vi.fn(() => of(students)) };
-
-  beforeEach(async () => {
-    service.getStudents.mockReset().mockReturnValue(of(students));
-    await TestBed.configureTestingModule({
-      imports: [StudentsPage, App],
-      providers: [
-        provideRouter(routes),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideStore(),
-        provideState(studentsFeature),
-        provideEffects({ loadStudents }),
-        { provide: StudentService, useValue: service },
-      ],
-    }).compileComponents();
   });
 
-  async function render() {
+  // STEP 1: A fake page of results. 48 students over 8 pages, we hold page 1.
+  const page1: StudentPage = {
+    items: [student(1, 'Maya Hassan'), student(2, 'Adam Schneider')],
+    total: 48,
+    page: 1,
+    lastPage: 8,
+  };
+
+  const service = { getStudents: vi.fn() };
+
+  const defaultQuery = { search: '', faculty: 'all', sort: 'featured', page: 1, perPage: 6 };
+
+  async function render(): Promise<void> {
     fixture = TestBed.createComponent(StudentsPage);
+    el = fixture.nativeElement;
     await fixture.whenStable();
-    element = fixture.nativeElement;
   }
 
-  function names() {
-    return [...element.querySelectorAll('.card__name')].map((node) => node.textContent);
+  // The same helper as Lab 8: change a <select> the way a user does.
+  async function choose(selector: string, value: string): Promise<void> {
+    const select = el.querySelector(selector) as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
   }
 
-  it('renders cards and filters by case-insensitive name and faculty', async () => {
-    await render();
-    expect(names()).toEqual(['Maya Hassan', 'Adam Schneider']);
-    const search = element.querySelector('input')!;
-    search.value = '  MAYA  ';
-    search.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
-    expect(names()).toEqual(['Maya Hassan']);
-    expect(element.querySelector('.filters__count')?.textContent).toContain('1 student stories');
+  beforeEach(() => {
+    service.getStudents.mockReset();
+    service.getStudents.mockReturnValue(of(page1));
 
-    const faculty = element.querySelector('select')!;
-    faculty.value = 'Informatics';
-    faculty.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    expect(names()).toEqual([]);
-    expect(element.textContent).toContain('No students match your search');
-
-    search.value = '';
-    search.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
-    expect(names()).toEqual(['Adam Schneider']);
+    // provideRouter([]) is needed: each StudentCard has a routerLink.
+    TestBed.configureTestingModule({
+      imports: [StudentsPage],
+      providers: [provideRouter([]), { provide: StudentService, useValue: service }],
+    });
   });
 
-  it('sorts by name and restores featured order without mutating the source', async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('asks for page 1 with no filters when it opens, exactly once', async () => {
     await render();
-    const sort = element.querySelectorAll('select')[1];
-    sort.value = 'name';
-    sort.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    expect(names()).toEqual(['Adam Schneider', 'Maya Hassan']);
-    sort.value = 'featured';
-    sort.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-    expect(names()).toEqual(['Maya Hassan', 'Adam Schneider']);
-    expect(students[0].name).toBe('Maya Hassan');
-  });
 
-  it('shows a loading state before data arrives', async () => {
-    const response = new Subject<Student[]>();
-    service.getStudents.mockReturnValue(response);
-    await render();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Loading students');
-    response.next(students);
-    response.complete();
-    await fixture.whenStable();
-    expect(names().length).toBe(2);
-    expect(element.querySelector('[role="status"]')).toBeNull();
-  });
-
-  it('shows a readable error if loading fails', async () => {
-    service.getStudents.mockReturnValue(throwError(() => new Error('offline')));
-    await render();
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
-      'We could not load the students',
-    );
-    expect(names()).toEqual([]);
-  });
-
-  it('keeps saves and filters when returning from a student profile', async () => {
-    const app = TestBed.createComponent(App);
-    const router = TestBed.inject(Router);
-    await app.whenStable();
-    await router.navigateByUrl('/');
-    await app.whenStable();
-    const page: HTMLElement = app.nativeElement;
-    const count = () => page.querySelector('.header__count')?.textContent?.trim();
-    const hearts = () => page.querySelectorAll<HTMLButtonElement>('.card__save');
-
-    expect(count()).toBe('0');
-    hearts()[0].click();
-    hearts()[1].click();
-    await app.whenStable();
-    expect(router.url).toBe('/');
-    expect(count()).toBe('2');
-    hearts()[0].click();
-
-    const search = page.querySelector('input')!;
-    search.value = 'Adam';
-    search.dispatchEvent(new Event('input'));
-    const faculty = page.querySelector('select')!;
-    faculty.value = 'Informatics';
-    faculty.dispatchEvent(new Event('change'));
-    const sort = page.querySelectorAll('select')[1];
-    sort.value = 'name';
-    sort.dispatchEvent(new Event('change'));
-    await app.whenStable();
-
-    page.querySelector<HTMLAnchorElement>('a.card')!.click();
-    await app.whenStable();
-    expect(router.url).toBe('/students/2');
-    expect(page.querySelector('h1')?.textContent).toBe('Adam Schneider');
-    expect(count()).toBe('1');
-
-    page.querySelector<HTMLAnchorElement>('.profile a')!.click();
-    await app.whenStable();
-    expect(router.url).toBe('/');
-    expect(page.querySelector('input')?.value).toBe('Adam');
-    expect(page.querySelectorAll('select')[0].value).toBe('Informatics');
-    expect(page.querySelectorAll('select')[1].value).toBe('name');
-    expect(hearts()).toHaveLength(1);
-    expect(hearts()[0].getAttribute('aria-pressed')).toBe('true');
-    expect(count()).toBe('1');
     expect(service.getStudents).toHaveBeenCalledTimes(1);
+    expect(service.getStudents).toHaveBeenCalledWith(defaultQuery);
   });
 
-  it('loads a direct profile URL and handles an unknown ID', async () => {
-    const app = TestBed.createComponent(App);
-    const router = TestBed.inject(Router);
-    await app.whenStable();
-    await router.navigateByUrl('/students/1');
-    await app.whenStable();
-    const page: HTMLElement = app.nativeElement;
-    expect(page.querySelector('h1')?.textContent).toBe('Maya Hassan');
+  it('shows one card per student of the page and the total', async () => {
+    await render();
 
-    await router.navigateByUrl('/students/999');
-    await app.whenStable();
-    expect(page.querySelector('h1')?.textContent).toBe('Student not found');
+    expect(el.querySelectorAll('app-student-card').length).toBe(2);
+    expect(el.querySelector('.filters__count')?.textContent).toContain('48 student stories');
+    expect(el.querySelector('.end__message')?.textContent).toContain('Showing 1–2 of 48 students.');
+  });
+
+  it('sends the chosen faculty and goes back to page 1', async () => {
+    await render();
+
+    await choose('.field--select select', 'Design'); // the first select is the faculty
+
+    expect(service.getStudents).toHaveBeenLastCalledWith({ ...defaultQuery, faculty: 'Design', page: 1 });
+  });
+
+  it('goes back to page 1 when a filter changes while on another page', async () => {
+    await render();
+    window.scrollTo = vi.fn(); // jsdom does not implement scrolling
+    const two = Array.from(el.querySelectorAll('.pager__btn')).find(
+      (b) => b.textContent?.trim() === '2',
+    ) as HTMLButtonElement;
+    two.click();
+    await fixture.whenStable();
+    expect(service.getStudents).toHaveBeenLastCalledWith({ ...defaultQuery, page: 2 });
+
+    await choose('.field--select select', 'Design');
+
+    // COMMON MISTAKE target: staying on page 2 of the OLD results.
+    expect(service.getStudents).toHaveBeenLastCalledWith({ ...defaultQuery, faculty: 'Design', page: 1 });
+  });
+
+  it('sends the chosen sort order', async () => {
+    await render();
+
+    await choose('.filters .field--select:nth-of-type(3) select, .filters label:nth-of-type(3) select', 'name');
+
+    expect(service.getStudents).toHaveBeenLastCalledWith({ ...defaultQuery, sort: 'name' });
+  });
+
+  it('asks for page 2 when the paginator says so', async () => {
+    await render();
+
+    // With 8 pages the paginator shows: Previous 1 2 … 8 Next. Click "2".
+    const two = Array.from(el.querySelectorAll('.pager__btn')).find(
+      (b) => b.textContent?.trim() === '2',
+    ) as HTMLButtonElement;
+    window.scrollTo = vi.fn(); // jsdom does not implement scrolling
+    two.click();
+    await fixture.whenStable();
+
+    expect(service.getStudents).toHaveBeenLastCalledWith({ ...defaultQuery, page: 2 });
+  });
+
+  it('waits until the user stops typing before it asks Laravel', async () => {
+    // debounceTime uses setInterval and Date, so those are the two clocks we fake.
+    // We leave setTimeout alone: Angular needs it, and whenStable() would hang.
+    // COMMON MISTAKE: turning the fake clock on AFTER render(). The page has
+    // already started a real 300 ms timer by then, and moving the fake clock
+    // does nothing to it.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    await render();
+    service.getStudents.mockClear();
+
+    const input = el.querySelector('input[type="search"]') as HTMLInputElement;
+    input.value = 'maya';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    await vi.advanceTimersByTimeAsync(299);
+    expect(service.getStudents).not.toHaveBeenCalled(); // still waiting
+
+    await vi.advanceTimersByTimeAsync(1);
+    await fixture.whenStable();
     expect(service.getStudents).toHaveBeenCalledTimes(1);
+    expect(service.getStudents).toHaveBeenCalledWith({ ...defaultQuery, search: 'maya' });
   });
 
+  it('shows the empty message when nothing matches', async () => {
+    service.getStudents.mockReturnValue(of({ items: [], total: 0, page: 1, lastPage: 1 }));
+    await render();
+
+    expect(el.querySelector('.status')?.textContent).toContain('No students match');
+  });
+
+  it('shows the error message when the request fails, and recovers on the next query', async () => {
+    service.getStudents.mockReturnValue(throwError(() => new Error('Laravel is down')));
+    await render();
+    expect(el.querySelector('.status--error')?.textContent).toContain('could not load');
+
+    // COMMON MISTAKE target: with catchError AFTER switchMap, the stream would be dead now.
+    service.getStudents.mockReturnValue(of(page1));
+    await choose('.field--select select', 'Business');
+
+    expect(el.querySelector('.status--error')).toBeNull();
+    expect(el.querySelectorAll('app-student-card').length).toBe(2);
+  });
 });

@@ -3,42 +3,68 @@
    WHAT: The ONLY place in the app that knows where student data
          comes from.
    WHY:  Components just ask for students. They don't care whether the
-         answer comes from a JSON file today or from Laravel tomorrow.
-         When the backend is ready, you change THIS file and no
-         component needs to change.  (This idea is called
-         "separation of concerns".)
+         answer comes from a JSON file or from Laravel. When the backend
+         changes, you change THIS file and no component needs to change.
+         (This idea is called "separation of concerns".)
+
+   LAB 9: The mock JSON file is gone for students. Laravel now filters,
+          sorts and paginates, so we send the question in the URL:
+          GET /api/students?search=maya&faculty=Design&sort=name&page=2
    ===================================================================== */
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, delay } from 'rxjs';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { Student } from '../models/student.model';
+import { StudentPage, StudentQuery } from '../models/student-query.model';
 
-// STEP 1: @Injectable({ providedIn: 'root' }) creates ONE shared copy of
-// this service for the whole app. Any component can then ask for it.
+// STEP 1: The shape of Laravel's paginated answer. We only describe the
+// parts we use. Look at a real response in Postman to see the rest.
+interface ApiStudentPage {
+  data: Student[];
+  meta: { current_page: number; last_page: number; total: number };
+}
+
 @Injectable({ providedIn: 'root' })
 export class StudentService {
-  // STEP 2: inject() gives us Angular's HTTP client.
-  // COMMON MISTAKE: forgetting provideHttpClient() in app.config.ts
-  // gives the error "No provider for HttpClient".
   private http = inject(HttpClient);
 
-  // STEP 3: Return an Observable<Student[]>.
-  // An Observable is a promise of data that will arrive LATER. Nothing is
-  // requested until someone calls .subscribe() on it.
-  getStudents(): Observable<Student[]> {
-    if (environment.useMockApi) {
-      // FAKE API: read the JSON file from /public/mock-api.
-      // delay(400) waits 400ms so students can SEE the loading state,
-      // just like a real network request would take time.
-      return this.http
-        .get<Student[]>('mock-api/students.json')
-        .pipe(delay(400));
+  // STEP 2: Turn a StudentQuery into query-string parameters.
+  // HttpParams is IMMUTABLE: .set() returns a NEW object.
+  // COMMON MISTAKE: writing params.set('page', 2) on its own line and
+  // throwing away the result. Nothing changes: always reassign.
+  getStudents(query: StudentQuery): Observable<StudentPage> {
+    let params = new HttpParams()
+      .set('page', query.page)
+      .set('per_page', query.perPage)
+      .set('sort', query.sort);
+
+    // Only send the filters the user actually used. An empty ?search= is noise.
+    if (query.search.trim()) {
+      params = params.set('search', query.search.trim());
+    }
+    if (query.faculty !== 'all') {
+      params = params.set('faculty', query.faculty);
     }
 
-    // REAL API (backend phase): same return type, different URL.
-    // Laravel will expose this with:  Route::get('/students', ...)
-    return this.http.get<Student[]>(`${environment.apiUrl}/students`);
+    return this.http
+      .get<ApiStudentPage>(`${environment.apiUrl}/students`, { params })
+      .pipe(
+        // STEP 3: Translate Laravel's names into ours, in ONE place.
+        map((res) => ({
+          items: res.data,
+          total: res.meta.total,
+          page: res.meta.current_page,
+          lastPage: res.meta.last_page,
+        })),
+      );
+  }
+
+  // STEP 4: One student. Laravel wraps a single resource in { data: ... } too.
+  getStudent(id: number): Observable<Student> {
+    return this.http
+      .get<{ data: Student }>(`${environment.apiUrl}/students/${id}`)
+      .pipe(map((res) => res.data));
   }
 }

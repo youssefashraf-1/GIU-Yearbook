@@ -17,6 +17,12 @@
 // Try typing 'Medicine' somewhere below and watch the editor complain.
 export type Faculty = 'Engineering' | 'Informatics' | 'Design' | 'Business';
 
+// STEP 3b: The same list as a VALUE, so the faculty dropdown can loop over it.
+// The dropdown used to be built from the loaded students. With pagination we
+// only ever hold ONE page, so it would miss faculties that are on other pages.
+// Keep this list in sync with Student::FACULTIES in Laravel.
+export const FACULTIES: readonly Faculty[] = ['Engineering', 'Informatics', 'Design', 'Business'];
+
 export interface Student {
   id: number;
   name: string;
