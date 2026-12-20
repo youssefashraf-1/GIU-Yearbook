@@ -19,7 +19,9 @@
           <h2>{{ s.name }}</h2>
           <p>{{ s.faculty }} · Class of {{ s.classYear }}</p>
         </div>
-        <p class="badge">Draft · Not published</p>
+        <p class="badge" [class.badge--published]="published()">
+          {{ published() ? 'Published' : 'Draft · Not published' }}
+        </p>
       </div>
 
       <div class="group">
@@ -85,6 +87,9 @@
         <input type="checkbox" formControlName="consent" />
         I’m happy for my photo, quote, and story to appear in the Class of 2028 yearbook.
       </label>
+      @if (publishTried() && form.controls.consent.invalid) {
+        <p class="error" role="alert">Tick the box to publish your profile.</p>
+      }
 
       <div class="actions">
         <p class="actions__status" role="status" [class.error]="storageError()">
@@ -92,6 +97,8 @@
             Could not save the draft. Check your browser storage and try again.
           } @else if (changed()) {
             Unsaved changes
+          } @else if (published()) {
+            Published
           } @else if (savedAt(); as time) {
             Draft saved at {{ time | date: 'HH:mm' }}
           } @else {
@@ -100,11 +107,20 @@
         </p>
         <div class="actions__buttons">
           <button type="button" class="btn" (click)="saveDraft()">Save draft</button>
-          <button type="button" class="btn btn--primary" disabled>
-            Publish profile <img src="icons/arrow-right.svg" alt="" />
+          <button
+            type="button"
+            class="btn btn--primary"
+            [disabled]="publishing()"
+            (click)="publish()"
+          >
+            {{ publishing() ? 'Publishing…' : 'Publish profile' }}
+            <img src="icons/arrow-right.svg" alt="" />
           </button>
         </div>
       </div>
+      @if (publishError()) {
+        <p class="error" role="alert">Could not publish your profile. Please try again.</p>
+      }
     </form>
 
     <aside class="preview" aria-labelledby="preview-title">

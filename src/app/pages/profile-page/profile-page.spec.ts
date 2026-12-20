@@ -7,7 +7,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { User } from '../../models/auth.model';
 import { StoredStoryDraft } from '../../models/story-draft.model';
 import { Student } from '../../models/student.model';
@@ -31,7 +31,10 @@ describe('ProfilePage', () => {
     logout: vi.fn(),
   };
   // Lab 10B: the page asks Laravel for exactly ONE student.
-  const students = { getStudent: vi.fn(() => of(maya)) };
+  const students = {
+    getStudent: vi.fn(() => of(maya)),
+    updateQuote: vi.fn<StudentService['updateQuote']>(),
+  };
   const savedAt = '2026-11-12T14:32:05.000Z';
   const savedDraft: StoredStoryDraft = {
     savedAt,
@@ -46,6 +49,7 @@ describe('ProfilePage', () => {
   const drafts = {
     load: vi.fn<StoryDraftService['load']>(),
     save: vi.fn<StoryDraftService['save']>(),
+    clear: vi.fn<StoryDraftService['clear']>(),
   };
   let fixture: ComponentFixture<ProfilePage>;
   let element: HTMLElement;
@@ -54,6 +58,8 @@ describe('ProfilePage', () => {
     students.getStudent.mockClear();
     drafts.load.mockReset().mockReturnValue(null);
     drafts.save.mockReset().mockReturnValue(savedAt);
+    drafts.clear.mockReset();
+    students.updateQuote.mockReset().mockImplementation((_id, quote) => of({ ...maya, quote }));
     TestBed.configureTestingModule({
       imports: [ProfilePage],
       providers: [
@@ -136,5 +142,62 @@ describe('ProfilePage', () => {
     await clickSaveDraft();
 
     expect(status()).toContain('Could not save');
+  });
+
+  // ---- Lab 7 take-home, Steps 16 and 17 ----------------------------------
+  function publishButton(): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>('.actions__buttons .btn--primary')!;
+  }
+
+  async function tickConsent(): Promise<void> {
+    const box = element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    box.click();
+    await fixture.whenStable();
+  }
+
+  it('does not publish without consent and says why', async () => {
+    await render();
+    publishButton().click();
+    await fixture.whenStable();
+
+    expect(students.updateQuote).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('Tick the box to publish your profile.');
+  });
+
+  it('publishes the quote, clears the draft and shows Published', async () => {
+    await render();
+    await tickConsent();
+    publishButton().click();
+    await fixture.whenStable();
+
+    expect(students.updateQuote).toHaveBeenCalledExactlyOnceWith(maya.id, maya.quote);
+    expect(drafts.clear).toHaveBeenCalledExactlyOnceWith(maya.id);
+    expect(status()).toContain('Published');
+    expect(element.querySelector('.badge')?.textContent).toContain('Published');
+  });
+
+  it('shows an error when the server refuses to publish', async () => {
+    students.updateQuote.mockReturnValue(throwError(() => new Error('401')));
+    await render();
+    await tickConsent();
+    publishButton().click();
+    await fixture.whenStable();
+
+    expect(drafts.clear).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('Could not publish your profile.');
+  });
+
+  it('reports unsaved changes to the leave guard until the draft is saved', async () => {
+    await render();
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+
+    const quote = quoteInput();
+    quote.value = 'Changed';
+    quote.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+
+    await clickSaveDraft();
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
   });
 });

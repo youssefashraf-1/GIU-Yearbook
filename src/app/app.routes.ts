@@ -6,6 +6,7 @@
    ===================================================================== */
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
+import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 
 import { StudentsPage } from './pages/students-page/students-page';
 import { PlaceholderPage } from './pages/placeholder-page/placeholder-page';
@@ -30,6 +31,8 @@ export const routes: Routes = [
     path: 'profile',
     loadComponent: () => import('./pages/profile-page/profile-page').then((page) => page.ProfilePage),
     canActivate: [authGuard],
+    // Lab 7, Step 17: leaving with unsaved changes asks first.
+    canDeactivate: [unsavedChangesGuard],
     title: 'My profile · GIU Yearbook',
   },
 

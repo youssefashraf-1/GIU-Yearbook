@@ -57,6 +57,22 @@ On a personal laptop it is convenient: sign out, sign in tomorrow, and the draft
 3. After Sign out the draft is still in local storage, and it comes back after signing in again.
 4. A damaged draft (last `}` deleted): the page opens with the directory quote and no crash. The `try / catch` around `JSON.parse` in `StoryDraftService.load()` returns `null`.
 
+## Take-home: Steps 16 and 17
+
+**Step 16: Publish.**
+- **Validation.** **Publish profile** checks the form: the quote is required and at most 160 characters, and the consent box needs `Validators.requiredTrue`. If the check fails, every error is shown, including "Tick the box to publish your profile."
+- **Saving.** If the form is valid, `StudentService.updateQuote()` sends `PATCH /api/students/{id}` with `{ quote }`. That route sits behind `auth:sanctum`, so it needs the session cookie and the `X-XSRF-TOKEN` header.
+- **Success.** The local draft is deleted (`StoryDraftService.clear()`), the badge turns to **Published**, and the status line says **Published**.
+- **Failure.** "Could not publish your profile." appears, and the draft is kept.
+- **Save draft** still accepts an unfinished or invalid form.
+
+**Step 17: Leave guard.** `unsavedChangesGuard`, a `CanDeactivateFn` in `src/app/guards/unsaved-changes.guard.ts`, runs before the router leaves `/profile`. It calls the page's `hasUnsavedChanges()`. If there are unsaved changes, it asks "You have unsaved changes. Leave this page and lose them?" and stays on the page if you cancel. Closing or reloading the tab with unsaved changes triggers the browser's own warning through a `beforeunload` listener.
+
+**Tests:**
+- `unsaved-changes.guard.spec.ts`: 3 tests.
+- `profile-page.spec.ts`: 4 new tests: no consent means no request, publishing clears the draft and shows Published, a server error shows a message, and the unsaved-changes flag the guard reads.
+- `story-draft.service.spec.ts` and `student.service.spec.ts`: one new test each, for `clear()` and `updateQuote()`.
+
 ## Reflection questions
 
 ### 1. Which storage did you use for what, and why?

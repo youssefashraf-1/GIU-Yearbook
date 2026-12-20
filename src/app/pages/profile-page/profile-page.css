@@ -71,6 +71,10 @@ h1 {
   background: var(--color-gold-tint);
   color: var(--color-ink);
 }
+.identity .badge--published {
+  background: var(--color-ink);
+  color: var(--color-white);
+}
 .group {
   display: grid;
   min-width: 0;

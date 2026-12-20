@@ -34,6 +34,16 @@ describe('StoryDraftService', () => {
     expect(drafts.load(1)).toBeNull();
   });
 
+  it('clears only the given student draft', () => {
+    drafts.save(7, draft);
+    drafts.save(8, draft);
+
+    drafts.clear(7);
+
+    expect(drafts.load(7)).toBeNull();
+    expect(drafts.load(8)).not.toBeNull();
+  });
+
   it('returns null for malformed JSON', () => {
     localStorage.setItem('giu:story-draft:1', '{ invalid json');
 

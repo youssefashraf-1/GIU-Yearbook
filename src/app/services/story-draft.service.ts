@@ -39,6 +39,15 @@ export class StoryDraftService {
     }
   }
 
+  // Lab 7, Step 10: delete the draft. Used after the student publishes.
+  clear(studentId: number): void {
+    try {
+      localStorage.removeItem(this.key(studentId));
+    } catch {
+      // Storage unavailable (private mode, blocked): nothing to clear.
+    }
+  }
+
   private key(studentId: number): string {
     return `giu:story-draft:${studentId}`;
   }

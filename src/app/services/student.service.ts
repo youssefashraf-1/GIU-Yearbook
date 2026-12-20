@@ -67,4 +67,13 @@ export class StudentService {
       .get<{ data: Student }>(`${environment.apiUrl}/students/${id}`)
       .pipe(map((res) => res.data));
   }
+
+  // STEP 5 (Lab 7 take-home, Step 16): publish the profile quote.
+  // PATCH changes only the fields we send. The route needs a signed-in
+  // session (auth:sanctum), so Angular sends the cookie and X-XSRF-TOKEN.
+  updateQuote(id: number, quote: string): Observable<Student> {
+    return this.http
+      .patch<{ data: Student }>(`${environment.apiUrl}/students/${id}`, { quote })
+      .pipe(map((res) => res.data));
+  }
 }

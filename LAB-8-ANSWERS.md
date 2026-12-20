@@ -15,7 +15,7 @@
 - **Step 6:** The ProfilePage spec keeps the lab's four tests, adapted to `getStudent(id)`, and adds one test that the page asks for exactly the signed-in student.
 - **The stray `patchValue` bug:** fixed in `ngOnInit`, which now runs `this.form.patchValue(draft?.values ?? { quote: student.quote })`, so a restored draft is never overwritten.
 - **Step 7:** `@vitest/coverage-v8@5.0.3` matches `vitest 5.0.3`. Results:
-  - `ng test --no-watch`: 10 files, 48 tests, all passing.
+  - `ng test --no-watch`: 11 files, 57 tests (including the Lab 7 take-home tests), all passing.
   - `ng test --no-watch --coverage`: about 88 % of statements covered.
 
 ## Questions from the lab

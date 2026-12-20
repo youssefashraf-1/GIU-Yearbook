@@ -99,6 +99,17 @@ describe('StudentService', () => {
     expect(await result).toEqual(maya);
   });
 
+  it('updateQuote PATCHes only the quote and unwraps { data }', async () => {
+    const result = firstValueFrom(service.updateQuote(1, 'Ship it.'));
+
+    const req = http.expectOne(`${environment.apiUrl}/students/1`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ quote: 'Ship it.' });
+    req.flush({ data: { ...maya, quote: 'Ship it.' } });
+
+    expect((await result).quote).toBe('Ship it.');
+  });
+
   it('passes a server error on to the caller', async () => {
     let failure: unknown;
     service.getStudents(defaultQuery).subscribe({ error: (err) => (failure = err) });
