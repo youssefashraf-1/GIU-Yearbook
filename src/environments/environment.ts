@@ -3,15 +3,18 @@
    WHY:  One place for settings that change between "now" (fake data)
          and "later" (the Laravel backend).
 
-   HOW THE SWITCH WORKS
-   - useMockApi: true  -> services read JSON files from /public/mock-api
-   - useMockApi: false -> services call the real Laravel API at apiUrl
-
-   STEP 1: Keep useMockApi = true during the frontend phase.
-   STEP 2 (later, backend phase): start Laravel with `php artisan serve`,
-           set useMockApi to false and check that apiUrl matches.
+   HOW THE SWITCHES WORK
+   - useMockApi:  true  -> staff (and later the gallery) read JSON files
+                           from /public/mock-api. Students always call
+                           Laravel since Lab 10B.
+   - useMockAuth: true  -> login, /me and logout go to the Express mock
+                  false -> they go to Laravel Sanctum (Lab 10C)
+   - apiUrl is RELATIVE: the dev-server proxy (proxy.conf.json) forwards
+     /api and /sanctum to Laravel on 127.0.0.1:8000. One origin means
+     no CORS, and Angular adds the X-XSRF-TOKEN header for us.
    ===================================================================== */
 export const environment = {
-  useMockApi: true,
-  apiUrl: 'http://localhost:8000/api',
+  useMockApi: true, // staff (and later the gallery) still read JSON files
+  useMockAuth: false, // LAB 9B: login, /me and logout go to Laravel
+  apiUrl: '/api', // relative: the dev server proxy forwards /api to Laravel
 };
