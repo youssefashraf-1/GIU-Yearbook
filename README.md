@@ -20,6 +20,12 @@ Open http://localhost:4200. The directory shows eight student cards with portrai
 
 Use the practice account from the Lab 7 handout to sign in. The mock server runs with `npm start`.
 
+[Lab 7 answers](LAB-7-ANSWERS.md)
+
+## Lab 8
+
+Unit tests with Vitest and TestBed for `SavedService`, `authGuard`, `StudentService`, `StudentCard`, `StoryDraftService` and `ProfilePage`. Run `npx ng test --no-watch`, or add `--coverage` for a coverage report. [Lab 8 answers](LAB-8-ANSWERS.md)
+
 ## Assignment implementation
 
 - `src/app/components/student-card/`: standalone `app-student-card` with a required `Student` signal input, accessible whole-card router link, lazy portrait loading, and signal/computed image fallback.
@@ -44,4 +50,8 @@ The original course project remains the source of the page layout and assets. On
 
 ## Lab 9
 
-[Laravel API setup and Postman tests](backend/README.md)
+[Laravel API setup and Postman tests](backend/README.md) · [Lab 9 answers](LAB-9-ANSWERS.md)
+
+## Lab 10
+
+[Lab 10B and 10C answers](LAB-10-ANSWERS.md)
